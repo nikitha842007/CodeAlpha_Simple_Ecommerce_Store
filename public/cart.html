@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your Cart — Fieldstone</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a href="/index.html" class="logo">Field<span>stone</span></a>
+    <nav class="nav-links" id="auth-slot"></nav>
+    <a href="/cart.html" class="nav-links cart-link">Cart <span class="cart-count" id="cart-count" style="display:none">0</span></a>
+  </div>
+</header>
+
+<main class="wrap cart-page">
+  <h1 class="display" style="font-size:1.8rem; margin-bottom:24px;">Your cart</h1>
+  <div id="cart-body"><p>Loading…</p></div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">Fieldstone — internship demo store. Not a real shop.</div>
+</footer>
+
+<script src="/js/app.js"></script>
+<script>
+  const body = document.getElementById("cart-body");
+
+  function renderCart(data, user) {
+    if (!user) {
+      body.innerHTML = `<div class="empty-state"><h2>Please log in</h2><p>Log in to view and manage your cart.</p>
+        <a class="btn btn-dark" style="margin-top:16px" href="/login.html?next=/cart.html">Log in</a></div>`;
+      return;
+    }
+    if (data.items.length === 0) {
+      body.innerHTML = `<div class="empty-state"><h2>Your cart is empty</h2><p>Browse the catalog and add something you like.</p>
+        <a class="btn btn-dark" style="margin-top:16px" href="/index.html">Shop products</a></div>`;
+      return;
+    }
+
+    const rows = data.items.map(item => `
+      <div class="cart-item" data-cart-item-id="${item.cart_item_id}">
+        <img src="${item.image_url}" alt="${item.name}">
+        <div>
+          <div class="name">${item.name}</div>
+          <div class="stock-note">${formatPrice(item.price)} each</div>
+        </div>
+        <div class="qty-control">
+          <button type="button" class="qty-dec">−</button>
+          <input type="number" class="qty-input" value="${item.quantity}" min="1" max="${item.stock}">
+          <button type="button" class="qty-inc">+</button>
+        </div>
+        <div style="font-weight:600">${formatPrice(item.price * item.quantity)}</div>
+        <button class="remove-btn" type="button">Remove</button>
+      </div>
+    `).join("");
+
+    body.innerHTML = `
+      ${rows}
+      <div class="cart-summary">
+        <div class="row"><span>Subtotal</span><span>${formatPrice(data.total)}</span></div>
+        <div class="row total"><span>Total</span><span>${formatPrice(data.total)}</span></div>
+        <a href="/checkout.html" class="btn btn-primary btn-block" style="margin-top:18px;">Proceed to checkout</a>
+      </div>
+    `;
+
+    body.querySelectorAll(".cart-item").forEach(row => {
+      const cartItemId = row.dataset.cartItemId;
+      const qtyInput = row.querySelector(".qty-input");
+
+      const updateQty = async (newQty) => {
+        try {
+          await api(`/api/cart/${cartItemId}`, { method: "PUT", body: JSON.stringify({ quantity: newQty }) });
+          load();
+        } catch (err) { showToast(err.message); }
+      };
+
+      row.querySelector(".qty-dec").addEventListener("click", () => updateQty(Math.max(1, parseInt(qtyInput.value) - 1)));
+      row.querySelector(".qty-inc").addEventListener("click", () => updateQty(parseInt(qtyInput.value) + 1));
+      qtyInput.addEventListener("change", () => updateQty(Math.max(1, parseInt(qtyInput.value) || 1)));
+
+      row.querySelector(".remove-btn").addEventListener("click", async () => {
+        try {
+          await api(`/api/cart/${cartItemId}`, { method: "DELETE" });
+          showToast("Removed from cart");
+          load();
+        } catch (err) { showToast(err.message); }
+      });
+    });
+  }
+
+  async function load() {
+    const user = await initHeader();
+    if (!user) { renderCart(null, null); return; }
+    try {
+      const data = await api("/api/cart");
+      renderCart(data, user);
+    } catch (err) {
+      body.innerHTML = `<p class="alert alert-error">${err.message}</p>`;
+    }
+  }
+
+  load();
+</script>
+</body>
+</html>

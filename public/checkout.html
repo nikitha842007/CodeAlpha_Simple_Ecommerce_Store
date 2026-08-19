@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checkout — Fieldstone</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="wrap">
+    <a href="/index.html" class="logo">Field<span>stone</span></a>
+    <nav class="nav-links" id="auth-slot"></nav>
+    <a href="/cart.html" class="nav-links cart-link">Cart <span class="cart-count" id="cart-count" style="display:none">0</span></a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="auth-card" style="max-width:520px;">
+    <h1>Checkout</h1>
+    <p class="subtitle">Enter a shipping address to place your order.</p>
+    <div id="alert-slot"></div>
+    <div id="summary" style="margin-bottom:20px; font-size:0.92rem; color:#4a4f55;">Loading order summary…</div>
+    <form id="checkout-form">
+      <div class="field">
+        <label for="address">Shipping address</label>
+        <textarea id="address" required placeholder="Flat / street / city / PIN code"></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="place-order-btn">Place order</button>
+    </form>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">Fieldstone — internship demo store. Not a real shop.</div>
+</footer>
+
+<script src="/js/app.js"></script>
+<script>
+  const alertSlot = document.getElementById("alert-slot");
+  const summaryEl = document.getElementById("summary");
+  const form = document.getElementById("checkout-form");
+  const placeOrderBtn = document.getElementById("place-order-btn");
+
+  async function init() {
+    const user = await initHeader();
+    if (!user) {
+      window.location.href = "/login.html?next=/checkout.html";
+      return;
+    }
+    try {
+      const cart = await api("/api/cart");
+      if (cart.items.length === 0) {
+        summaryEl.innerHTML = "Your cart is empty.";
+        placeOrderBtn.disabled = true;
+        return;
+      }
+      summaryEl.innerHTML = `${cart.items.length} item(s) — Total: <strong>${formatPrice(cart.total)}</strong>`;
+    } catch (err) {
+      summaryEl.innerHTML = `<span class="alert alert-error">${err.message}</span>`;
+    }
+  }
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    alertSlot.innerHTML = "";
+    placeOrderBtn.disabled = true;
+    placeOrderBtn.textContent = "Placing order…";
+
+    try {
+      const address = document.getElementById("address").value;
+      const result = await api("/api/orders", { method: "POST", body: JSON.stringify({ shippingAddress: address }) });
+      window.location.href = `/orders.html?placed=${result.orderId}`;
+    } catch (err) {
+      alertSlot.innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+      placeOrderBtn.disabled = false;
+      placeOrderBtn.textContent = "Place order";
+    }
+  });
+
+  init();
+</script>
+</body>
+</html>
